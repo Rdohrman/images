@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Class Check-in</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f0f2f5;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 4px 24px rgba(0,0,0,.10);
+      padding: 2.25rem 2rem;
+      width: 100%;
+      max-width: 380px;
+    }
+
+    /* ── Header ── */
+    .header { text-align: center; margin-bottom: 1.75rem; }
+    .header .icon {
+      width: 56px; height: 56px;
+      background: #1a1a2e;
+      border-radius: 14px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: .9rem;
+    }
+    .header .icon svg { width: 28px; height: 28px; stroke: #fff; fill: none; }
+    .header h1 { font-size: 1.3rem; font-weight: 700; color: #1a1a2e; }
+    .header .date {
+      font-size: .85rem;
+      color: #888;
+      margin-top: .3rem;
+    }
+
+    /* ── Location status bar ── */
+    .loc-bar {
+      display: flex;
+      align-items: center;
+      gap: .6rem;
+      padding: .65rem .9rem;
+      border-radius: 8px;
+      font-size: .82rem;
+      font-weight: 600;
+      margin-bottom: 1.4rem;
+      transition: background .2s, color .2s;
+    }
+    .loc-bar.pending  { background: #fef9ec; color: #9a6c00; }
+    .loc-bar.ok       { background: #eaf8f0; color: #1a6b3c; }
+    .loc-bar.denied   { background: #fdedec; color: #c0392b; }
+    .loc-bar .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .loc-bar.pending .dot { background: #f0a500; animation: pulse 1.4s infinite; }
+    .loc-bar.ok      .dot { background: #27ae60; }
+    .loc-bar.denied  .dot { background: #e74c3c; }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; } 50% { opacity: .3; }
+    }
+
+    /* ── Form ── */
+    label {
+      display: block;
+      font-size: .78rem;
+      font-weight: 700;
+      letter-spacing: .05em;
+      text-transform: uppercase;
+      color: #555;
+      margin-bottom: .4rem;
+    }
+    input[type="text"] {
+      width: 100%;
+      padding: .75rem 1rem;
+      border: 1.5px solid #ddd;
+      border-radius: 8px;
+      font-size: 1.1rem;
+      font-family: inherit;
+      transition: border-color .15s, box-shadow .15s;
+      outline: none;
+      -webkit-appearance: none;
+    }
+    input[type="text"]:focus {
+      border-color: #1a1a2e;
+      box-shadow: 0 0 0 3px rgba(26,26,46,.08);
+    }
+    .hint {
+      font-size: .75rem;
+      color: #aaa;
+      margin-top: .4rem;
+      margin-bottom: 1.25rem;
+    }
+
+    /* ── Submit button ── */
+    button#submitBtn {
+      width: 100%;
+      padding: .9rem;
+      background: #1a1a2e;
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity .15s, transform .1s;
+      -webkit-appearance: none;
+    }
+    button#submitBtn:active  { transform: scale(.98); }
+    button#submitBtn:disabled { opacity: .5; cursor: not-allowed; }
+
+    /* ── Result panel ── */
+    #result {
+      display: none;
+      margin-top: 1.25rem;
+      padding: 1rem 1.1rem;
+      border-radius: 10px;
+      font-size: .92rem;
+      font-weight: 600;
+      line-height: 1.45;
+      text-align: center;
+    }
+    #result.success { background: #eaf8f0; color: #1a6b3c; }
+    #result.error   { background: #fdedec; color: #c0392b; }
+    #result .big    { font-size: 1.15rem; font-weight: 800; margin-bottom: .3rem; }
+
+    /* ── Expired / invalid state ── */
+    .expired-msg {
+      text-align: center;
+      padding: 1rem 0;
+      color: #c0392b;
+      font-size: .95rem;
+      line-height: 1.5;
+    }
+    .expired-msg strong { display: block; font-size: 1.1rem; margin-bottom: .4rem; }
+  </style>
+</head>
+<body>
+<div class="card">
+
+  <div class="header">
+    <div class="icon">
+      <!-- QR / checkmark icon -->
+      <svg viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="3" width="7" height="7" rx="1"/>
+        <rect x="14" y="3" width="7" height="7" rx="1"/>
+        <rect x="3" y="14" width="7" height="7" rx="1"/>
+        <path d="M14 14h2v2h-2zM18 14h3M14 18h3M19 18v3M19 21h-2"/>
+      </svg>
+    </div>
+    <h1>Class Check-in</h1>
+    <div class="date"><?= sessionDate ?></div>
+  </div>
+
+  <? if (!validSession || expired) { ?>
+    <div class="expired-msg">
+      <strong><?= !validSession ? 'Invalid Session' : 'Session Closed' ?></strong>
+      <?= !validSession
+        ? 'This QR code is not recognised. Please scan the code displayed by your instructor.'
+        : 'Check-in for this session is no longer available. Contact your instructor if you need to record attendance.' ?>
+    </div>
+
+  <? } else { ?>
+
+    <!-- Location status -->
+    <div class="loc-bar pending" id="locBar">
+      <span class="dot"></span>
+      <span id="locText">Getting your location…</span>
+    </div>
+
+    <!-- Check-in form -->
+    <div id="formArea">
+      <label for="studentId">Student ID</label>
+      <input
+        type="text"
+        id="studentId"
+        placeholder="e.g. 001"
+        autocomplete="off"
+        autocorrect="off"
+        spellcheck="false"
+        inputmode="text"
+      />
+      <div class="hint">Enter exactly as it appears on your course roster.</div>
+
+      <button id="submitBtn" onclick="submitCheckIn()" disabled>Check In</button>
+    </div>
+
+    <div id="result"></div>
+
+  <? } ?>
+</div>
+
+<? if (validSession && !expired) { ?>
+<script>
+  var SESSION_TOKEN = '<?!= sessionToken ?>';
+  var userLat = null, userLon = null;
+
+  var locBar  = document.getElementById('locBar');
+  var locText = document.getElementById('locText');
+  var btn     = document.getElementById('submitBtn');
+
+  function setLocState(state, msg) {
+    locBar.className = 'loc-bar ' + state;
+    locText.textContent = msg;
+    if (state === 'ok') btn.disabled = false;
+    if (state === 'denied') btn.disabled = false; // allow attempt; server enforces
+  }
+
+  if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(
+      function(pos) {
+        userLat = pos.coords.latitude;
+        userLon = pos.coords.longitude;
+        setLocState('ok', 'Location confirmed (' + pos.coords.accuracy.toFixed(0) + 'm accuracy)');
+      },
+      function(err) {
+        setLocState('denied', 'Location unavailable — your instructor may require it');
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+    );
+  } else {
+    setLocState('denied', 'Location not supported by this browser');
+  }
+
+  function submitCheckIn() {
+    var studentId = document.getElementById('studentId').value.trim();
+    if (!studentId) {
+      showResult('error', '', 'Please enter your Student ID.');
+      return;
+    }
+
+    btn.disabled    = true;
+    btn.textContent = 'Checking in…';
+    clearResult();
+
+    google.script.run
+      .withSuccessHandler(handleResult)
+      .withFailureHandler(function(err) {
+        btn.disabled    = false;
+        btn.textContent = 'Check In';
+        showResult('error', '', 'Connection error. Please try again.');
+      })
+      .checkInStudent({
+        studentId:    studentId,
+        sessionToken: SESSION_TOKEN,
+        lat:          userLat,
+        lon:          userLon
+      });
+  }
+
+  function handleResult(res) {
+    if (res.success) {
+      document.getElementById('formArea').style.display = 'none';
+      document.getElementById('locBar').style.display  = 'none';
+      showResult(
+        'success',
+        res.status === 'Tardy' ? 'Marked Tardy' : 'Checked In!',
+        res.message
+      );
+    } else {
+      btn.disabled    = false;
+      btn.textContent = 'Check In';
+      showResult('error', '', res.message);
+    }
+  }
+
+  function showResult(type, big, msg) {
+    var el = document.getElementById('result');
+    el.style.display = 'block';
+    el.className = 'result ' + type;
+    el.innerHTML = (big ? '<div class="big">' + escHtml(big) + '</div>' : '') + escHtml(msg);
+  }
+
+  function clearResult() {
+    var el = document.getElementById('result');
+    el.style.display = 'none';
+    el.innerHTML = '';
+  }
+
+  function escHtml(s) {
+    return String(s)
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+      .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  // Allow Enter key to submit
+  document.getElementById('studentId').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') submitCheckIn();
+  });
+</script>
+<? } ?>
+</body>
+</html>
